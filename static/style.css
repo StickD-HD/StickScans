@@ -515,6 +515,19 @@ html, body { overscroll-behavior-x: none; }
   font-size: 0.85rem;
 }
 #anilist-align-banner.hidden { display: none; }
+
+/* Bandeau d'alertes de la bibliothèque (pause du site, vérifications en échec, jeton AniList) */
+#alerts-banner { display: flex; flex-direction: column; gap: 8px; margin: 4px 16px 8px; }
+#alerts-banner.hidden { display: none; }
+.alert-row {
+  display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap;
+  padding: 10px 8px 10px 12px; border-radius: var(--radius-md); background: var(--surface);
+  border: 1px solid var(--border); border-left: 4px solid var(--error); font-size: 0.84rem;
+}
+.alert-row.alert-warning { border-left-color: var(--st-paused); }
+.alert-text { flex: 1 1 200px; }
+.alert-open { padding: 6px 12px; font-size: 0.8rem; }
+.alert-close { width: 32px; height: 32px; font-size: 1.2rem; line-height: 1; }
 #anilist-align-text { flex: 1 1 200px; }
 
 /* Statuts de série */

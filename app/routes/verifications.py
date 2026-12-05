@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from .. import database
+from .. import alerts, database
 from .. import scraper as scraper_module
 from .. import site_guard
 from ..scraper import check_one_series, get_progress
@@ -103,6 +103,12 @@ def get_site_status():
         "due_now": len(due),
         "next_check_at": upcoming[0] if upcoming else None,
     }
+
+
+@router.get("/api/alerts")
+def get_alerts():
+    """Bandeau de la bibliothèque : pause du site, vérifications toutes en échec, jeton AniList (voir alerts.py)."""
+    return alerts.current()
 
 
 @router.post("/api/site-status/clear-pause")

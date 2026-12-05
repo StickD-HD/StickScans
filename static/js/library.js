@@ -300,3 +300,62 @@ searchInput.addEventListener("input", () => {
 });
 
 closeOnBackdrop(filterModal);
+
+// --- Bandeau d'alertes (en haut de la bibliothèque) ---
+// Ce qui empêche l'appli de faire son travail : pause du site, vérifications toutes en échec, jeton AniList.
+// Une alerte masquée (×) reste masquée tant qu'elle ne change pas (clé fournie par le serveur).
+const alertsBanner = document.getElementById("alerts-banner");
+const ALERTS_HIDDEN_KEY = "stickscans-alertes-masquees";
+
+function hiddenAlertKeys() {
+  try { return JSON.parse(localStorage.getItem(ALERTS_HIDDEN_KEY)) || []; } catch (e) { return []; }
+}
+
+function renderAlerts(alerts) {
+  const hidden = hiddenAlertKeys();
+  const shown = alerts.filter((a) => !hidden.includes(a.key));
+  // Les clés masquées qui ne correspondent plus à aucune alerte sont oubliées.
+  try { localStorage.setItem(ALERTS_HIDDEN_KEY, JSON.stringify(hidden.filter((k) => alerts.some((a) => a.key === k)))); } catch (e) {}
+  alertsBanner.innerHTML = shown.map((a) => `
+    <div class="alert-row ${a.level === "error" ? "alert-error" : "alert-warning"}" data-key="${escapeHtml(a.key)}">
+      <span class="alert-text">${escapeHtml(a.text)}</span>
+      <button type="button" class="alert-open" data-action="${escapeHtml(a.action)}">${a.action === "anilist" ? "AniList" : "Voir"}</button>
+      <button type="button" class="alert-close icon-btn" aria-label="Masquer cette alerte" title="Masquer">×</button>
+    </div>`).join("");
+  alertsBanner.classList.toggle("hidden", shown.length === 0);
+}
+
+async function loadAlerts() {
+  try {
+    const res = await fetch("/api/alerts");
+    if (res.ok) renderAlerts(await res.json());
+  } catch (e) {
+    // hors ligne : le bandeau garde son dernier état
+  }
+}
+
+alertsBanner.addEventListener("click", (e) => {
+  const row = e.target.closest(".alert-row");
+  if (!row) return;
+  if (e.target.closest(".alert-close")) {
+    const hidden = hiddenAlertKeys();
+    hidden.push(row.dataset.key);
+    try { localStorage.setItem(ALERTS_HIDDEN_KEY, JSON.stringify(hidden)); } catch (err) {}
+    row.remove();
+    alertsBanner.classList.toggle("hidden", !alertsBanner.querySelector(".alert-row"));
+    return;
+  }
+  const open = e.target.closest(".alert-open");
+  if (!open) return;
+  if (open.dataset.action === "anilist") {
+    openSettingsPage("anilist");
+  } else {
+    dropAllLayers();
+    openSettingsSubview("checks-view");
+    loadChecks();
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") loadAlerts();
+});

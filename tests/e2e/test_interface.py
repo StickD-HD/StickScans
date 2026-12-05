@@ -49,6 +49,10 @@ cat = database.create_category("Favoris"); database.add_series_to_category(a, ca
 run = database.start_check_run("auto", 2); database.add_check_item(run, a, "Alpha", 1.2, True, ["31", "32"], None)
 database.add_check_item(run, c, "Gamma", 0.4, False, [], "HTTP 404 : fiche introuvable"); database.finish_check_run(run, 70.0)
 database.set_next_check(a, datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=2), "window")
+# Jeton AniList qui expire bientôt : bandeau d'alerte. Aucune série liée et profil déjà connu : aucun appel à AniList.
+import time
+database.set_setting("anilist_token", "jeton-e2e"); database.set_setting("anilist_user_name", "e2e")
+database.set_setting("anilist_token_expires", str(int(time.time() + 5 * 86400 + 3600)))
 '''
 
 
@@ -192,3 +196,17 @@ def test_etats_de_lecture(page):
     page.click("[data-bulk='state']")
     page.click("#state-options [data-pick='dropped']")
     expect(page.locator("#state-tabs [data-state='dropped']")).to_contain_text("3")
+
+def test_bandeau_d_alertes(page):
+    banner = page.locator("#alerts-banner")
+    expect(banner).to_be_visible()
+    expect(banner).to_contain_text("Le jeton AniList expire dans 5 jours")
+    banner.locator(".alert-open").click()
+    expect(page.locator(".settings-page[data-page='anilist']")).to_be_visible()
+    page.click(".nav-btn[data-view='library-view']")
+    banner.locator(".alert-close").click()
+    expect(banner).to_be_hidden()
+    page.reload()
+    page.wait_for_selector("#grid .card:not(.skeleton)")
+    page.wait_for_load_state("networkidle")
+    expect(banner).to_be_hidden()  # masquée : reste masquée tant que l'alerte ne change pas

@@ -42,3 +42,4 @@ async function init() {
 init();
 applyDisplayPrefs();
 syncAnilist();
+loadAlerts();
