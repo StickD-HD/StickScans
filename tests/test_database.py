@@ -111,17 +111,57 @@ def test_progression_anilist_est_le_plus_haut_chapitre_lu(db):
     assert db.get_max_read_chapter_number(sid) == 2
 
 
-# --- Titres et couvertures verrouillés (fonction retirée) ---
+# --- Mise à niveau de la base (colonnes et migrations numérotées) ---
 
-def test_verrous_retires_au_demarrage(db):
+def _old_base(db):
+    """Base telle que l'a laissée une version d'avant les migrations : numéro 0, colonnes de verrou présentes."""
     sid = _add_series(db, [1])
     with db.get_conn() as conn:
+        conn.execute("ALTER TABLE series ADD COLUMN cover_locked INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE series ADD COLUMN title_locked INTEGER NOT NULL DEFAULT 0")
         conn.execute("UPDATE series SET title = 'Titre manuel', title_locked = 1, cover_locked = 1 WHERE id = ?", (sid,))
+        conn.execute("INSERT INTO chapters (series_id, number, number_float, url, link_type) "
+                     "VALUES (?, '2', 2, 'https://www.webtoons.com/x', 'externe')", (sid,))
+        conn.execute("PRAGMA user_version = 0")
+    return sid
+
+
+def test_base_ancienne_mise_a_niveau(db):
+    sid = _old_base(db)
     db.init_db()
-    s = db.get_series_by_id(sid)
-    assert (s["title_locked"], s["cover_locked"]) == (0, 0)
+    with db.get_conn() as conn:
+        assert db.schema_version(conn) == len(db.MIGRATIONS)
+        assert not {"cover_locked", "title_locked"} & db._columns(conn, "series")
+    assert _chapters(db, sid)["2"]["link_type"] == "aucun"
+    # Plus aucun verrou : le titre du site s'applique à la vérification suivante.
     db.update_series_result(sid, make_parsed([site_chapter(1)], title="Titre du site"))
     assert db.get_series_by_id(sid)["title"] == "Titre du site"
+
+
+def test_migrations_jouees_une_seule_fois(db, monkeypatch):
+    calls = []
+    monkeypatch.setattr(db, "MIGRATIONS", db.MIGRATIONS + (lambda conn: calls.append(1),))
+    db.init_db()
+    db.init_db()
+    assert calls == [1]
+    with db.get_conn() as conn:
+        assert db.schema_version(conn) == len(db.MIGRATIONS)
+
+
+def test_base_d_une_version_plus_recente_gardee(db):
+    with db.get_conn() as conn:
+        conn.execute("PRAGMA user_version = 999")
+    db.init_db()
+    with db.get_conn() as conn:
+        assert db.schema_version(conn) == 999
+
+
+def test_colonne_manquante_ajoutee(db):
+    with db.get_conn() as conn:
+        conn.execute("ALTER TABLE series DROP COLUMN reading_state")
+    db.init_db()
+    with db.get_conn() as conn:
+        assert "reading_state" in db._columns(conn, "series")
 
 
 def test_couverture_anilist_affichee(db):

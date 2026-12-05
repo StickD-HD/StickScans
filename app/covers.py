@@ -76,8 +76,7 @@ def _wanted_urls() -> set[str]:
     """Couvertures affichées aujourd'hui : celle choisie pour chaque série (AniList ou Scan-Manga)."""
     with database.get_conn() as conn:
         rows = conn.execute(
-            "SELECT CASE WHEN cover_locked = 0 AND anilist_cover_url IS NOT NULL THEN anilist_cover_url "
-            "ELSE cover_url END AS u FROM series"
+            "SELECT COALESCE(NULLIF(anilist_cover_url, ''), cover_url) AS u FROM series"
         ).fetchall()
     return {r["u"] for r in rows if r["u"] and r["u"].startswith("https://")}
 

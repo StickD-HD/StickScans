@@ -104,8 +104,6 @@ NEW_SERIES_COLUMNS = {
     "team": "TEXT",
     "popularity": "INTEGER",
     "category": "TEXT",
-    "cover_locked": "INTEGER NOT NULL DEFAULT 0",
-    "title_locked": "INTEGER NOT NULL DEFAULT 0",
     "alt_names": "TEXT",
     "anilist_id": "INTEGER",
     "anilist_title": "TEXT",
@@ -117,12 +115,12 @@ NEW_SERIES_COLUMNS = {
     "anilist_end_date": "TEXT",
     "anilist_cover_url": "TEXT",
     "anilist_notes": "TEXT",
-    "platform": "TEXT",
-    "main_team": "TEXT",       # team qui a publié le dernier chapitre (la team principale)        # plateforme officielle qui publie la série (ex. Webtoons)
+    "platform": "TEXT",        # plateforme officielle qui publie la série (ex. Webtoons)
+    "main_team": "TEXT",       # team qui a publié le dernier chapitre (la team principale)
     "missing_since": "TEXT",   # fiche introuvable sur le site depuis cette date (UTC) ; vide = page trouvée
     "next_check_at": "TEXT",   # prochaine vérification automatique (UTC) ; vide = dès que possible
     "check_reason": "TEXT",    # raison de cet intervalle (voir schedule.REASONS)
-    "reading_state": "TEXT",  # état de lecture choisi à la main (sinon calculé : voir reading_state)
+    "reading_state": "TEXT",   # état de lecture choisi à la main (sinon calculé : voir reading_state)
 }
 
 NEW_CHAPTERS_COLUMNS = {
@@ -131,53 +129,91 @@ NEW_CHAPTERS_COLUMNS = {
     "link_type": "TEXT NOT NULL DEFAULT 'site'",
 }
 
+NEW_CHECK_ITEMS_COLUMNS = {
+    "source": "TEXT NOT NULL DEFAULT 'site'",  # site, copie d'une autre instance (cache) ou pause du site
+}
+
 
 @contextmanager
 def get_conn():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    # Ajout d'un timeout de 15s pour éviter le verrouillage immédiat
-    conn = sqlite3.connect(DB_PATH, timeout=15.0)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)  # attend jusqu'à 15 s qu'une autre écriture se termine
     conn.row_factory = sqlite3.Row
-    
-    # Point 5 : Activation du mode WAL et optimisation
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
+    # WAL : les lectures (l'interface) ne bloquent pas les écritures (les vérifications), et inversement.
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA foreign_keys = ON")
-    
     try:
         yield conn
         conn.commit()
     finally:
         conn.close()
 
+
+# --- Mise à niveau de la base ---
+#
+# Deux mécanismes :
+# 1. Colonnes : toute colonne absente (base ancienne, import, restauration) est ajoutée à chaque démarrage. Il suffit
+#    d'en déclarer une nouvelle dans NEW_*_COLUMNS ci-dessus.
+# 2. Migrations numérotées : ce qui ne doit se faire qu'UNE fois (corriger des données, retirer une colonne, créer un
+#    index). Le numéro de la dernière migration appliquée est gardé dans la base (PRAGMA user_version). Pour en ajouter
+#    une : nouvelle fonction en fin de MIGRATIONS, jamais modifier ni retirer une migration existante.
+
+
+def _columns(conn, table: str) -> set[str]:
+    return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _add_missing_columns(conn):
+    for table, columns in (("series", NEW_SERIES_COLUMNS), ("chapters", NEW_CHAPTERS_COLUMNS),
+                           ("check_run_items", NEW_CHECK_ITEMS_COLUMNS)):
+        existing = _columns(conn, table)
+        for col, coltype in columns.items():
+            if col not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {coltype}")
+                if table == "chapters" and col == "is_initial_fetch":
+                    # Colonne apparue après le premier import : les chapitres déjà là ne sont pas des nouveautés.
+                    conn.execute("UPDATE chapters SET is_initial_fetch = 1")
+
+
+def _m1_liens_externes(conn):
+    """Les liens vers les plateformes officielles ne sont pas conservés : ces chapitres n'ont « pas de lien »."""
+    conn.execute("UPDATE chapters SET link_type = 'aucun', url = '' WHERE link_type = 'externe'")
+
+
+def _m2_sans_verrous(conn):
+    """Titre et couverture modifiables à la main : fonction retirée. Les colonnes de verrou disparaissent ; les séries
+    reprennent le titre et la couverture du site (ou d'AniList) dès leur prochaine vérification."""
+    existing = _columns(conn, "series")
+    for col in ("cover_locked", "title_locked"):
+        if col in existing:
+            conn.execute(f"ALTER TABLE series DROP COLUMN {col}")
+
+
+def _m3_index_historique_nouveautes(conn):
+    """Écrans Historique (read_at) et Nouveautés (discovered_at hors premier import)."""
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_chapters_read_at ON chapters(read_at) WHERE read_at IS NOT NULL")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_chapters_discovered ON chapters(discovered_at) "
+                 "WHERE is_initial_fetch = 0")
+
+
+MIGRATIONS = (_m1_liens_externes, _m2_sans_verrous, _m3_index_historique_nouveautes)
+
+
+def schema_version(conn) -> int:
+    return conn.execute("PRAGMA user_version").fetchone()[0]
+
+
 def init_db():
     with get_conn() as conn:
         conn.executescript(SCHEMA)
-        existing_series = {row["name"] for row in conn.execute("PRAGMA table_info(series)")}
-        for col, coltype in NEW_SERIES_COLUMNS.items():
-            if col not in existing_series:
-                conn.execute(f"ALTER TABLE series ADD COLUMN {col} {coltype}")
-        existing_chapters = {row["name"] for row in conn.execute("PRAGMA table_info(chapters)")}
-        is_first_migration = "is_initial_fetch" not in existing_chapters
-        for col, coltype in NEW_CHAPTERS_COLUMNS.items():
-            if col not in existing_chapters:
-                conn.execute(f"ALTER TABLE chapters ADD COLUMN {col} {coltype}")
-        if is_first_migration:
-            conn.execute("UPDATE chapters SET is_initial_fetch = 1")
-        # Les liens vers les plateformes officielles ne sont pas conservés : ces chapitres n'ont « pas de lien »
-        conn.execute("UPDATE chapters SET link_type = 'aucun', url = '' WHERE link_type = 'externe'")
-        # La modification manuelle du titre et de la couverture a été retirée : les séries verrouillées avant ce
-        # retrait reprennent le titre et la couverture du site (ou d'AniList) dès la prochaine vérification.
-        conn.execute("UPDATE series SET cover_locked = 0, title_locked = 0 WHERE cover_locked = 1 OR title_locked = 1")
-        # Journal des vérifications : colonne « source » (site ou copie d'une autre instance)
-        existing_items = {row["name"] for row in conn.execute("PRAGMA table_info(check_run_items)")}
-        if "source" not in existing_items:
-            conn.execute("ALTER TABLE check_run_items ADD COLUMN source TEXT NOT NULL DEFAULT 'site'")
-        # Index des écrans Historique (read_at) et Nouveautés (discovered_at hors premier import) : créés ici, après
-        # l'ajout des colonnes, car une base ancienne ne les a pas encore au moment du SCHEMA.
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_chapters_read_at ON chapters(read_at) WHERE read_at IS NOT NULL")
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_chapters_discovered ON chapters(discovered_at) "
-                     "WHERE is_initial_fetch = 0")
+        _add_missing_columns(conn)
+        version = schema_version(conn)
+        # Une base venue d'une version plus récente de l'appli (retour en arrière) garde son numéro : rien n'est rejoué.
+        for number, migrate in enumerate(MIGRATIONS, start=1):
+            if number > version:
+                migrate(conn)
+                conn.execute(f"PRAGMA user_version = {number}")
 
 
 # --- Journal des vérifications (durées, erreurs) ---
@@ -429,9 +465,8 @@ def resume_reading_state(series_id: int):
 
 
 def _apply_display_cover(series: dict) -> dict:
-    """Couverture affichée : celle d'AniList quand la série y est liée, sauf si une couverture a été choisie
-    à la main (cover_locked)."""
-    if series.get("anilist_cover_url") and not series.get("cover_locked"):
+    """Couverture affichée : celle d'AniList quand la série y est liée, sinon celle du site."""
+    if series.get("anilist_cover_url"):
         series["cover_url"] = series["anilist_cover_url"]
     series["cover_url"] = _local_cover(series.get("cover_url"))
     if "unread_count" in series:
@@ -563,33 +598,22 @@ def insert_series(url: str, parsed: dict) -> int:
 def update_series_result(series_id: int, parsed: dict) -> list[dict]:
     alt_names_str = ", ".join(parsed.get("alt_names") or []) or None
     with get_conn() as conn:
-        current = conn.execute(
-            "SELECT cover_locked, title_locked FROM series WHERE id = ?", (series_id,)
-        ).fetchone()
-        cover_locked = bool(current["cover_locked"]) if current else False
-        title_locked = bool(current["title_locked"]) if current else False
-
-        set_clauses = [
-            "status = ?", "last_chapter_number = ?", "last_chapter_url = ?", "alt_names = ?",
-            "synopsis = ?", "author = ?", "year = ?", "editor = ?", "team = ?", "platform = ?", "main_team = ?",
-            "popularity = ?", "category = ?", "last_checked_at = datetime('now')", "last_error = NULL",
-            "missing_since = NULL",
-        ]
-        params = [
-            parsed.get("status"), parsed.get("last_chapter_number"), parsed.get("last_chapter_url"), alt_names_str,
-            parsed.get("synopsis"), parsed.get("author"), parsed.get("year"), parsed.get("editor"),
-            parsed.get("team"), parsed.get("platform"), parsed.get("main_team"), parsed.get("popularity"),
-            parsed.get("category"),
-        ]
-        if not cover_locked:
-            set_clauses.insert(0, "cover_url = ?")
-            params.insert(0, parsed.get("cover_url"))
-        if not title_locked:
-            set_clauses.insert(0, "title = ?")
-            params.insert(0, parsed.get("title"))
-
-        params.append(series_id)
-        conn.execute(f"UPDATE series SET {', '.join(set_clauses)} WHERE id = ?", params)
+        conn.execute(
+            """
+            UPDATE series
+            SET title = ?, cover_url = ?, status = ?, last_chapter_number = ?, last_chapter_url = ?, alt_names = ?,
+                synopsis = ?, author = ?, year = ?, editor = ?, team = ?, platform = ?, main_team = ?,
+                popularity = ?, category = ?, last_checked_at = datetime('now'), last_error = NULL,
+                missing_since = NULL
+            WHERE id = ?
+            """,
+            (
+                parsed.get("title"), parsed.get("cover_url"), parsed.get("status"), parsed.get("last_chapter_number"),
+                parsed.get("last_chapter_url"), alt_names_str, parsed.get("synopsis"), parsed.get("author"),
+                parsed.get("year"), parsed.get("editor"), parsed.get("team"), parsed.get("platform"),
+                parsed.get("main_team"), parsed.get("popularity"), parsed.get("category"), series_id,
+            ),
+        )
 
         _upsert_genres(conn, series_id, parsed.get("genres") or [])
         return _upsert_chapters(conn, series_id, parsed.get("chapters") or [], is_initial=False)
@@ -795,7 +819,7 @@ def get_recent_updates(limit: int = 100, offset: int = 0) -> list[dict]:
         rows = conn.execute(
             """
             SELECT c.id AS chapter_id, c.number, c.number_float, c.url, c.discovered_at,
-                   s.id AS series_id, s.title AS series_title, CASE WHEN s.cover_locked = 0 AND s.anilist_cover_url IS NOT NULL THEN s.anilist_cover_url ELSE s.cover_url END AS series_cover
+                   s.id AS series_id, s.title AS series_title, COALESCE(NULLIF(s.anilist_cover_url, ''), s.cover_url) AS series_cover
             FROM chapters c
             JOIN series s ON s.id = c.series_id
             WHERE c.is_initial_fetch = 0
@@ -812,7 +836,7 @@ def get_reading_history(limit: int = 200, offset: int = 0) -> list[dict]:
         rows = conn.execute(
             """
             SELECT c.id AS chapter_id, c.number, c.number_float, c.url, c.read_at,
-                   s.id AS series_id, s.title AS series_title, CASE WHEN s.cover_locked = 0 AND s.anilist_cover_url IS NOT NULL THEN s.anilist_cover_url ELSE s.cover_url END AS series_cover
+                   s.id AS series_id, s.title AS series_title, COALESCE(NULLIF(s.anilist_cover_url, ''), s.cover_url) AS series_cover
             FROM chapters c
             JOIN series s ON s.id = c.series_id
             WHERE c.read_at IS NOT NULL
@@ -908,7 +932,7 @@ def get_reading_summary(period: str = "week", tz_offset_minutes: int = 0, minute
     with get_conn() as conn:
         rows = conn.execute(
             """
-            SELECT s.id, s.title, s.url, CASE WHEN s.cover_locked = 0 AND s.anilist_cover_url IS NOT NULL THEN s.anilist_cover_url ELSE s.cover_url END AS cover_url, COUNT(*) AS n
+            SELECT s.id, s.title, s.url, COALESCE(NULLIF(s.anilist_cover_url, ''), s.cover_url) AS cover_url, COUNT(*) AS n
             FROM chapters c JOIN series s ON s.id = c.series_id
             WHERE c.read_at IS NOT NULL AND date(c.read_at, ?) >= ?
             GROUP BY s.id

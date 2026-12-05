@@ -4,9 +4,11 @@ et fichiers. Les routes de l'API sont rangées par thème dans app/routes/.
 """
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+import hashlib
 import logging
 import os
 from pathlib import Path
+import re
 from urllib.parse import quote
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -31,7 +33,6 @@ STATIC_DIR = Path(__file__).parent.parent / "static"
 
 def _asset_version() -> str:
     """Empreinte des fichiers de l'interface : change dès qu'un fichier change (donc à chaque mise à jour)."""
-    import hashlib
     h = hashlib.sha1()
     for f in sorted(STATIC_DIR.rglob("*")):
         if f.is_file():
@@ -48,11 +49,11 @@ def _versioned_page(name: str) -> HTMLResponse:
     """La page avec ses scripts, styles et icônes appelés en ?v=<version> : au lancement de l'appli, seule la page
     est redemandée au serveur, tout le reste vient directement du cache du navigateur (aucun aller-retour)."""
     if name not in _versioned_pages:
-        import re
         html = (STATIC_DIR / name).read_text(encoding="utf-8")
         _versioned_pages[name] = re.sub(
             r'((?:src|href)=")(/static/(?!fonts/)[^"?#]+)"', rf'\1\2?v={ASSET_VERSION}"', html)
     return HTMLResponse(_versioned_pages[name])
+
 
 scheduler = BackgroundScheduler()
 
@@ -181,12 +182,6 @@ def login_page(request: Request):
     if not auth.is_enabled() or auth.verify_session_token(request.cookies.get(auth.COOKIE_NAME)):
         return RedirectResponse("/", status_code=303)
     return _versioned_page("login.html")
-
-
-    
-
-
-# ----- Réglages : mises à jour, stockage, sauvegardes -----
 
 
 # --- API : une route par thème, dans app/routes/ ---
