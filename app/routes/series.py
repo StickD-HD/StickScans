@@ -16,8 +16,14 @@ from ..scraper import (
     site_pause_message,
 )
 from .common import READING_MINUTES_PER_CHAPTER
-from .models import (AddSeriesRequest, BulkIdsRequest, BulkSeriesRequest, CategoryRequest, ChangeUrlRequest,
-                     ReadingStateRequest)
+from .models import (
+    AddSeriesRequest,
+    BulkIdsRequest,
+    BulkSeriesRequest,
+    CategoryRequest,
+    ChangeUrlRequest,
+    ReadingStateRequest,
+)
 
 router = APIRouter()
 

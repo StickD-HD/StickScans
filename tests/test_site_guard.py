@@ -48,7 +48,7 @@ def test_plafond_quotidien(guard, monkeypatch):
 def test_pause_de_plus_en_plus_longue(guard):
     t = 1_000_000.0
     durations = []
-    for i in range(5):
+    for _ in range(5):
         durations.append(guard.record_block("HTTP 403", now=t))
         t += durations[-1] + 60
     assert [d / 3600 for d in durations] == [2, 6, 24, 72, 72]

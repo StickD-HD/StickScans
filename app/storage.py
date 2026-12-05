@@ -52,7 +52,7 @@ def get_storage_info() -> dict:
         "backups": {"count": len(backups), "bytes": sum(b["size"] for b in backups)},
         "logs": {"files": log_files, "bytes": log_bytes},
         "page_cache": scrape_cache.stats(),
-        "covers": dict(zip(("files", "bytes"), covers.folder_size())),
+        "covers": dict(zip(("files", "bytes"), covers.folder_size(), strict=True)),
         "data": {"files": data_files, "bytes": data_bytes},
         "disk": disk,
     }

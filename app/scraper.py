@@ -14,7 +14,7 @@ import sqlite3
 import threading
 import time
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from logging.handlers import RotatingFileHandler
 from urllib.parse import urlparse
 
@@ -77,7 +77,7 @@ def format_duration(seconds: float) -> str:
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 _progress_lock = threading.Lock()
@@ -301,8 +301,8 @@ def _split_skipped(candidates: list[dict]) -> tuple[list[dict], str]:
     n_skipped = sum(skipped.values())
     detail = ""
     if n_skipped:
-        detail = " (%d ignorée(s) par les réglages : %s)" % (
-            n_skipped, ", ".join(f"{n} {SKIP_LABELS[k]}" for k, n in skipped.items()))
+        labels = ", ".join(f"{n} {SKIP_LABELS[k]}" for k, n in skipped.items())
+        detail = f" ({n_skipped} ignorée(s) par les réglages : {labels})"
     return queue, detail
 
 

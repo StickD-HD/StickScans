@@ -103,13 +103,18 @@ Ces copies sont sur le même disque que la base : garde aussi un export ailleurs
 
 Flux de travail :
 
-1. Sur le PC : `git switch -c ma-modif` (une branche par changement), modifier, `python -m pytest -q`.
+1. Sur le PC : `git switch -c ma-modif` (une branche par changement), modifier, `python -m pytest -q` et `ruff check .`
+   (`ruff check --fix .` corrige seul l'ordre des imports et les écritures dépassées ; règles dans `ruff.toml`).
 2. `git push -u origin ma-modif`, puis ouvrir une pull request sur GitHub : les tests (serveur + interface) tournent.
 3. Tests verts : fusionner dans `main` sur GitHub.
 4. Sur le serveur : `bash /git/StickScans/outils/maj.sh`.
 
 Conseillé sur GitHub (Settings › Branches) : protéger `main` en exigeant les tests « serveur » et « interface » avant
 toute fusion.
+
+Mises à jour : chaque lundi, Dependabot (`.github/dependabot.yml`) ouvre au plus une pull request regroupant les
+nouvelles versions des paquets Python (et une par mois pour les actions GitHub). Tests verts : fusionner, puis `maj.sh`
+(il installe les nouvelles versions avant de redémarrer).
 
 - `app/` (Python) : `main.py` (démarrage, sécurité, pages), `routes/` (l'API, un fichier par thème : `series`,
   `lecture`, `verifications`, `sauvegardes`, `anilist_api`, `compte`), `database.py`, `scraper.py` (vérifications),

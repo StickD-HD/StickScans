@@ -7,11 +7,11 @@ Accès à la base SQLite.
 - app_settings            : paramètres clé/valeur (jeton AniList, format de note, etc.)
 """
 import sqlite3
-from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from .parse_series import number_to_float, LINK_RANK
+from .parse_series import LINK_RANK, number_to_float
 
 DB_PATH = Path(__file__).parent.parent / "data" / "manhwa.db"
 
@@ -872,7 +872,7 @@ def get_reading_stats(tz_offset_minutes: int = 0) -> dict:
             (modifier,),
         ).fetchall()
         per_day = {r["d"]: r["n"] for r in day_rows}
-        today = (datetime.now(timezone.utc) + timedelta(minutes=tz_offset_minutes)).date()
+        today = (datetime.now(UTC) + timedelta(minutes=tz_offset_minutes)).date()
         last_7_days = [
             {"date": (today - timedelta(days=i)).isoformat(), "count": per_day.get((today - timedelta(days=i)).isoformat(), 0)}
             for i in range(6, -1, -1)
@@ -927,7 +927,7 @@ def get_reading_summary(period: str = "week", tz_offset_minutes: int = 0, minute
         period = "week"
     days = READING_PERIOD_DAYS[period]
     modifier = f"{tz_offset_minutes:+d} minutes"
-    today = (datetime.now(timezone.utc) + timedelta(minutes=tz_offset_minutes)).date()
+    today = (datetime.now(UTC) + timedelta(minutes=tz_offset_minutes)).date()
     start_day = (today - timedelta(days=days - 1)).isoformat() if days else "0000-01-01"
     with get_conn() as conn:
         rows = conn.execute(

@@ -1,0 +1,18 @@
+# Vérification du code Python (ruff), lancée par GitHub à chaque envoi : `ruff check .`
+# Correction automatique de ce qui peut l'être : `ruff check --fix .`
+target-version = "py313"
+line-length = 120
+
+[lint]
+# Règles choisies (et non le jeu par défaut, qui change d'une version de ruff à l'autre) :
+# F = vrais bugs (nom inconnu, import ou variable inutile) ; E4/E7/E9 = erreurs de syntaxe et de style graves ;
+# B = pièges courants de Python ; I = ordre des imports ; UP = écriture moderne (Python 3.13) ;
+# RUF100 = « noqa » devenu inutile.
+select = ["F", "E4", "E7", "E9", "B", "I", "UP", "RUF100"]
+ignore = [
+    "B008",  # File(...) / Depends(...) en valeur par défaut : c'est la façon normale d'écrire FastAPI
+    "B904",  # routes : une erreur interne devient volontairement un message HTTP (raise HTTPException dans un except)
+]
+
+[lint.isort]
+known-first-party = ["app", "conftest"]

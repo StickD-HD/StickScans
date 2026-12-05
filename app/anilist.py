@@ -10,7 +10,7 @@ import json
 import logging
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import requests
 
@@ -175,7 +175,7 @@ def get_status() -> dict:
         "name": database.get_setting("anilist_user_name") or None,
         "avatar": database.get_setting("anilist_user_avatar") or None,
         "score_format": database.get_setting("anilist_score_format"),
-        "expires_at": datetime.fromtimestamp(exp, tz=timezone.utc).strftime("%Y-%m-%d") if exp else None,
+        "expires_at": datetime.fromtimestamp(exp, tz=UTC).strftime("%Y-%m-%d") if exp else None,
         "days_left": int((exp - now) // 86400) if exp else None,
         "expired": bool(exp and exp < now),
         "error": database.get_setting("anilist_token_error") or None,

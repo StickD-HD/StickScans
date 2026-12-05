@@ -1,0 +1,27 @@
+# Dependabot : chaque semaine, GitHub propose une pull request quand une dépendance a une nouvelle version.
+# Les tests tournent dessus comme sur n'importe quelle PR : si c'est vert, on fusionne puis outils/maj.sh.
+version: 2
+updates:
+  # Paquets Python (requirements.txt et requirements-dev.txt), regroupés en une seule PR par semaine
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      python:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Dépendances"
+
+  # Actions utilisées par .github/workflows (checkout, setup-python…)
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "CI"

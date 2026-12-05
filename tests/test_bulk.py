@@ -59,7 +59,9 @@ def test_filtre_suivi_anilist(db, three):
     with db.get_conn() as conn:
         conn.execute("UPDATE series SET anilist_status = 'COMPLETED' WHERE id = ?", (three[2],))
         conn.execute("UPDATE series SET anilist_status = 'CURRENT' WHERE id = ?", (three[1],))
-    ids = lambda f: sorted(s["id"] for s in db.get_all_series(anilist=f))
+    def ids(f):
+        return sorted(s["id"] for s in db.get_all_series(anilist=f))
+
     assert ids("linked") == sorted(three[1:])
     assert ids("unlinked") == [three[0]]
     assert ids("COMPLETED") == [three[2]]

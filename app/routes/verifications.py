@@ -2,9 +2,8 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from .. import alerts, database
+from .. import alerts, database, site_guard
 from .. import scraper as scraper_module
-from .. import site_guard
 from ..scraper import check_one_series, get_progress
 from .models import UpdateSettingsRequest
 

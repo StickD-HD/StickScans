@@ -1,16 +1,15 @@
 """Base de données (export, import), stockage et sauvegardes automatiques."""
-from datetime import datetime, timedelta, timezone
 import os
 import sqlite3
 import tempfile
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from .. import auth
+from .. import auth, database, storage
 from .. import backup as backup_files
-from .. import database, storage
 from ..backup import replace_database
 from ..scraper import maintenance
 from .common import _backup_settings, _exclusive
@@ -51,7 +50,7 @@ def download_database(tz_offset: int = 0):
     """Télécharge une copie de la base, sans le jeton AniList."""
     if not database.DB_PATH.exists():
         raise HTTPException(404, "Base de données introuvable")
-    local_now = datetime.now(timezone.utc) + timedelta(minutes=tz_offset)
+    local_now = datetime.now(UTC) + timedelta(minutes=tz_offset)
     return _download_copy(database.DB_PATH, f"stickscans-{local_now:%Y-%m-%d_%H-%M}.db")
 
 

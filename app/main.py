@@ -2,13 +2,13 @@
 Point d'entrée de l'appli : création, démarrage (tâches planifiées), sécurité (connexion, en-têtes, cache), pages
 et fichiers. Les routes de l'API sont rangées par thème dans app/routes/.
 """
-from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
 import hashlib
 import logging
 import os
-from pathlib import Path
 import re
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from urllib.parse import quote
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -83,18 +83,18 @@ async def lifespan(app: FastAPI):
     check_trigger = IntervalTrigger(minutes=DUE_CHECK_EVERY_MINUTES, jitter=60)
     scheduler.add_job(
         run_due_checks, check_trigger, id="run_due_checks",
-        next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2),
+        next_run_time=datetime.now(UTC) + timedelta(minutes=2),
     )
     scheduler.add_job(scheduled_backup, CronTrigger(hour=3, minute=0), id="daily_backup")
     # Couvertures : mises en cache sur le serveur (petit format) au fil de l'eau, celles qui manquent toutes les 30 min.
     scheduler.add_job(covers.cache_missing, IntervalTrigger(minutes=30), id="covers",
-                      next_run_time=datetime.now(timezone.utc) + timedelta(seconds=30))
+                      next_run_time=datetime.now(UTC) + timedelta(seconds=30))
     # ANILIST_SYNC_MINUTES : fréquence de la copie de l'état AniList dans l'appli (défaut 15 ; 0 = désactivée).
     sync_minutes = int(os.environ.get("ANILIST_SYNC_MINUTES", "15") or 0)
     if sync_minutes > 0:
         scheduler.add_job(
             anilist.sync_all, IntervalTrigger(minutes=sync_minutes), id="anilist_sync",
-            kwargs={"force": True}, next_run_time=datetime.now(timezone.utc) + timedelta(seconds=20),
+            kwargs={"force": True}, next_run_time=datetime.now(UTC) + timedelta(seconds=20),
         )
     scheduler.start()
     logger.info("Planificateur démarré (séries dues regardées toutes les %d min, sauvegarde quotidienne à 3h)",

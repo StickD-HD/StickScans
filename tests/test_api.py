@@ -84,7 +84,7 @@ def test_version_deployee(tmp_path, monkeypatch):
 
 def test_ecran_verifications(db, series_id):
     from datetime import timedelta
-    other = db.insert_series("https://www.scan-manga.com/fini.html", make_parsed([site_chapter(1)], title="Finie", status="Terminé"))
+    db.insert_series("https://www.scan-manga.com/fini.html", make_parsed([site_chapter(1)], title="Finie", status="Terminé"))
     db.set_next_check(series_id, scraper.utc_now() + timedelta(hours=3), "window")
     data = verifications.checks_overview()
     assert [q["title"] for q in data["queue"]] == ["Série test", "Finie"]  # séries ignorées à la fin

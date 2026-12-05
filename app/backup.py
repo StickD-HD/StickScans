@@ -12,7 +12,7 @@ import re
 import shutil
 import sqlite3
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import database
@@ -117,7 +117,7 @@ def list_backups() -> list[dict]:
             "kind": m.group(1),
             "label": KINDS[m.group(1)],
             "size": st.st_size,
-            "modified": datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat(timespec="seconds"),
+            "modified": datetime.fromtimestamp(st.st_mtime, tz=UTC).isoformat(timespec="seconds"),
         })
     return sorted(found, key=lambda b: (b["modified"], b["name"]), reverse=True)
 

@@ -50,7 +50,7 @@ def cadence_days(events: list[datetime]) -> float:
     recent = sorted(events)[-7:]
     if len(recent) < 2:
         return DEFAULT_CADENCE_DAYS
-    gaps = [(b - a).total_seconds() / 86400 for a, b in zip(recent, recent[1:])]
+    gaps = [(b - a).total_seconds() / 86400 for a, b in zip(recent, recent[1:], strict=False)]
     return min(MAX_CADENCE_DAYS, max(MIN_CADENCE_DAYS, median(gaps)))
 
 

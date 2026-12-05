@@ -1,7 +1,7 @@
 """Outils partagés par les routes : verrou des opérations sur la base, réglages de sauvegarde, pagination."""
-from contextlib import contextmanager
 import logging
 import os
+from contextlib import contextmanager
 
 from fastapi import HTTPException
 

@@ -21,7 +21,7 @@ import tempfile
 import threading
 import time
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 MIN_GAP_FLOOR_SECONDS = 20.0
@@ -83,7 +83,7 @@ def _state(write: bool = True):
 
 
 def _day(ts: float) -> str:
-    return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d")
+    return datetime.fromtimestamp(ts, tz=UTC).strftime("%Y-%m-%d")
 
 
 def _seconds_to_next_day(ts: float) -> float:
@@ -162,7 +162,7 @@ def clear_block() -> None:
 
 
 def _iso(ts) -> str | None:
-    return datetime.fromtimestamp(float(ts), tz=timezone.utc).isoformat(timespec="seconds") if ts else None
+    return datetime.fromtimestamp(float(ts), tz=UTC).isoformat(timespec="seconds") if ts else None
 
 
 def status(now: float | None = None) -> dict:

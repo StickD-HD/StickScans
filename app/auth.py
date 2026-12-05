@@ -16,12 +16,12 @@ Configuration (variables d'environnement) :
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
 import os
 import secrets
 import threading
-import ipaddress
 import time
 from pathlib import Path
 

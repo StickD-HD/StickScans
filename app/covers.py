@@ -141,7 +141,7 @@ def cache_missing(limit: int | None = None) -> int:
                 tmp.write_bytes(thumb)
                 tmp.replace(target)
                 added += 1
-            except Exception as e:  # noqa: BLE001 - une image ratée ne doit pas arrêter les autres
+            except Exception as e:  # une image ratée ne doit pas arrêter les autres
                 _failed[url] = time.time()
                 logger.info("Couverture non mise en cache (%s) : %s", url, e)
         if added:

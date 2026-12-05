@@ -165,7 +165,7 @@ def parse_series_page(html: str) -> dict:
 
     labels = soup.select(".contenu_titres_fiche_technique li")
     values = soup.select(".contenu_texte_fiche_technique li")
-    for label_tag, value_tag in zip(labels, values):
+    for label_tag, value_tag in zip(labels, values, strict=False):  # tolérant : une ligne en trop sur le site ne casse pas la lecture
         label_text = label_tag.get_text(strip=True).lower()
 
         if "auteur" in label_text:

@@ -3,7 +3,8 @@ import pytest
 from fastapi import BackgroundTasks, HTTPException
 
 from app import anilist
-from app.routes import lecture, models, series as series_routes
+from app.routes import lecture, models
+from app.routes import series as series_routes
 from conftest import make_parsed, site_chapter
 
 
