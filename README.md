@@ -20,10 +20,8 @@ Simples requêtes HTTP, avec un User-Agent honnête : aucun navigateur automatis
 ## Installation (Debian, en root)
 
 ```bash
-apt install -y git python3 python3-venv
-git clone https://github.com/StickD-HD/StickScans /git/StickScans
-git -C /git/StickScans config user.name "TonPseudoGitHub"
-git -C /git/StickScans config user.email "ton@mail"
+apt install -y git curl python3 python3-venv
+git clone https://github.com/StickD-HD/StickScans /git/StickScans   # lecture seule : aucun identifiant GitHub ici
 
 useradd --system --home /opt/stickscans --shell /usr/sbin/nologin stickscans
 python3 -m venv /opt/stickscans/venv
@@ -35,7 +33,7 @@ chmod 600 /etc/stickscans-moi.env
 cp /git/StickScans/outils/stickscans@.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable stickscans@moi
 
-bash /git/StickScans/outils/maj.sh                          # installe, teste, déploie et démarre
+bash /git/StickScans/outils/maj.sh                          # installe, déploie et démarre
 ```
 
 `moi` est le nom de l'instance (une par personne). Pour en ajouter une : crée `/opt/stickscans/<nom>/data`,
@@ -43,14 +41,19 @@ bash /git/StickScans/outils/maj.sh                          # installe, teste, d
 
 ## Mise à jour
 
+Le code ne se modifie jamais sur le serveur : il passe par GitHub (voir **Développement**), et le serveur se contente
+de récupérer la branche `main`.
+
 ```bash
-bash /git/StickScans/outils/maj.sh /root/lot.zip     # applique un zip de modifications (déposé hors du dépôt)
-bash /git/StickScans/outils/maj.sh                   # ou : modifications faites directement dans /git/StickScans
+bash /git/StickScans/outils/maj.sh                   # dernière version de main
+bash /git/StickScans/outils/maj.sh abc1234           # un commit ou un tag précis (déjà sur GitHub)
 ```
 
-Le script installe les dépendances, lance les tests, commite, pousse sur GitHub, déploie le commit sur toutes les
-instances, les redémarre et vérifie qu'elles répondent. **Si un test échoue, rien n'est commité ni déployé.**
-Un zip peut contenir `MESSAGE.txt` (message du commit) et `SUPPRIMER.txt` (fichiers à supprimer, un par ligne).
+Le script récupère GitHub, vérifie que **les tests GitHub de cette version ont réussi** (il patiente s'ils tournent
+encore), installe les dépendances, déploie sur toutes les instances, les redémarre et vérifie qu'elles répondent.
+**Si les tests GitHub ont échoué, rien n'est déployé.** Il refuse aussi de continuer si des fichiers ont été modifiés
+dans `/git/StickScans` ou si des commits n'existent que sur le serveur. Si GitHub est injoignable, `--sans-ci` lance
+les tests sur le serveur à la place.
 
 Revenir à une version précédente (commits listés par `git -C /git/StickScans log --oneline`) :
 ```bash
@@ -97,6 +100,16 @@ Chaque nuit à 3 h et à chaque démarrage, dans `data/backups/` de l'instance (
 Ces copies sont sur le même disque que la base : garde aussi un export ailleurs de temps en temps.
 
 ## Développement
+
+Flux de travail :
+
+1. Sur le PC : `git switch -c ma-modif` (une branche par changement), modifier, `python -m pytest -q`.
+2. `git push -u origin ma-modif`, puis ouvrir une pull request sur GitHub : les tests (serveur + interface) tournent.
+3. Tests verts : fusionner dans `main` sur GitHub.
+4. Sur le serveur : `bash /git/StickScans/outils/maj.sh`.
+
+Conseillé sur GitHub (Settings › Branches) : protéger `main` en exigeant les tests « serveur » et « interface » avant
+toute fusion.
 
 - `app/` (Python) : `main.py` (démarrage, sécurité, pages), `routes/` (l'API, un fichier par thème : `series`,
   `lecture`, `verifications`, `sauvegardes`, `anilist_api`, `compte`), `database.py`, `scraper.py` (vérifications),

@@ -1,0 +1,5 @@
+# Fins de ligne Unix dans le dépôt, même quand on travaille depuis Windows (les scripts tournent sur le serveur Debian).
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+*.db binary

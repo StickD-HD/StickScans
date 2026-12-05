@@ -2,8 +2,8 @@
 Parcours de l'interface dans un vrai navigateur (Chromium via Playwright) : bibliothèque, filtres, recherche, fiche,
 sélection de chapitres, nouveautés, historique, réglages, aperçu de lecture, vérifications, ajout.
 
-Ignoré si Playwright n'est pas installé (c'est le cas sur le serveur : `outils/maj.sh` ne lance que les tests du
-serveur). Sur GitHub, le job « interface » l'installe et le lance à chaque envoi. En local :
+Ignoré si Playwright n'est pas installé (c'est le cas sur le serveur : `outils/maj.sh --sans-ci` ne lance que les
+tests du serveur). Sur GitHub, le job « interface » l'installe et le lance à chaque envoi. En local :
     pip install playwright && python -m playwright install chromium && python -m pytest tests/e2e
 Aucune requête vers scan-manga ni AniList : base de test préparée à la main, tout ce qui sort de 127.0.0.1 est bloqué.
 """
