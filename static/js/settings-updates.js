@@ -9,6 +9,9 @@ const UPDATE_TOGGLES = [
   [document.getElementById("upd-skip-completed"), "skip_completed"],
   [document.getElementById("upd-skip-unread"), "skip_unread"],
   [document.getElementById("upd-skip-neverread"), "skip_never_read"],
+  [document.getElementById("upd-skip-paused"), "skip_paused"],
+  [document.getElementById("upd-skip-planning"), "skip_planning"],
+  [document.getElementById("upd-skip-dropped"), "skip_dropped"],
 ];
 const updMsg = document.getElementById("upd-msg");
 

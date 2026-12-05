@@ -7,7 +7,8 @@ from app import scraper, site_guard
 from app.fetcher import BlockedError, QuotaReached
 from conftest import as_page, make_parsed, site_chapter
 
-ALL_OFF = {"skip_completed": False, "skip_unread": False, "skip_never_read": False}
+ALL_OFF = {"skip_completed": False, "skip_unread": False, "skip_never_read": False,
+           "skip_paused": False, "skip_planning": False, "skip_dropped": False}
 
 
 @pytest.mark.parametrize("series, rules, expected", [
@@ -18,6 +19,16 @@ ALL_OFF = {"skip_completed": False, "skip_unread": False, "skip_never_read": Fal
     ({"status": "En cours", "total_chapters": 5, "unread_count": 5}, {**ALL_OFF, "skip_never_read": True}, "skip_never_read"),
     ({"status": "En cours", "total_chapters": 5, "unread_count": 4}, {**ALL_OFF, "skip_never_read": True}, None),
     ({"status": "Terminé", "total_chapters": 5, "unread_count": 5}, ALL_OFF, None),
+    # États de lecture : choisi à la main, venu d'AniList, ou automatique (rien de lu = « À lire »)
+    ({"total_chapters": 5, "unread_count": 2, "reading_state": "paused"}, {**ALL_OFF, "skip_paused": True}, "skip_paused"),
+    ({"total_chapters": 5, "unread_count": 2, "reading_state": "paused"}, {**ALL_OFF, "skip_dropped": True}, None),
+    ({"total_chapters": 5, "unread_count": 2, "anilist_id": 1, "anilist_status": "DROPPED"},
+     {**ALL_OFF, "skip_dropped": True}, "skip_dropped"),
+    ({"total_chapters": 5, "unread_count": 5}, {**ALL_OFF, "skip_planning": True}, "skip_planning"),
+    ({"total_chapters": 5, "unread_count": 0, "reading_state": "planning"}, {**ALL_OFF, "skip_planning": True},
+     "skip_planning"),
+    ({"total_chapters": 5, "unread_count": 2}, {**ALL_OFF, "skip_paused": True, "skip_planning": True,
+                                                 "skip_dropped": True}, None),
 ])
 def test_series_ignorees(series, rules, expected):
     assert scraper.skip_reason(series, rules) == expected
@@ -208,3 +219,14 @@ def test_changer_l_adresse_a_la_main(db, monkeypatch, series_html):
     assert "V2-Chapitre-12-FR_901" in chapters["12"]["url"]                      # lien d'un chapitre existant mis à jour
     assert result["new_chapters"] == ["13"]                                      # seul le vrai nouveau chapitre
     assert [h["number"] for h in db.get_reading_history()] == ["11.5"]           # historique intact
+
+
+def test_series_ignorees_hors_du_compteur(db):
+    """« X séries à vérifier » ne compte pas celles que les réglages font ignorer."""
+    from app.routes import verifications
+    a, _b = _two_series(db)
+    assert verifications.get_site_status()["due_now"] == 2
+    db.set_reading_state(a, "paused")
+    db.set_update_settings({"skip_paused": True})
+    assert verifications.get_site_status()["due_now"] == 1
+    assert [q["skipped"] for q in verifications.checks_overview()["queue"]].count("en pause") == 1

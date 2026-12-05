@@ -272,7 +272,13 @@ SKIP_LABELS = {
     "skip_completed": "terminée(s)",
     "skip_unread": "avec des chapitres non lus",
     "skip_never_read": "jamais lue(s)",
+    "skip_paused": "en pause",
+    "skip_planning": "à lire",
+    "skip_dropped": "abandonnée(s)",
 }
+# État de lecture (celui des onglets de la bibliothèque : choisi à la main, sinon AniList, sinon automatique)
+# -> réglage qui fait ignorer les séries dans cet état.
+STATE_SKIP_RULES = {"paused": "skip_paused", "planning": "skip_planning", "dropped": "skip_dropped"}
 
 
 def skip_reason(series: dict, rules: dict) -> str | None:
@@ -280,6 +286,9 @@ def skip_reason(series: dict, rules: dict) -> str | None:
     Une vérification d'une seule série (bouton « Actualiser » de sa fiche) ne passe jamais par ici."""
     if rules.get("skip_completed") and (series.get("status") or "").strip().lower() in COMPLETED_STATUSES:
         return "skip_completed"
+    state_rule = STATE_SKIP_RULES.get(database.reading_state(series))
+    if state_rule and rules.get(state_rule):
+        return state_rule
     unread = series.get("unread_count") or 0
     read = (series.get("total_chapters") or 0) - unread
     if rules.get("skip_unread") and unread > 0:

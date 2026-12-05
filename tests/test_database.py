@@ -187,9 +187,11 @@ def test_verification_terminee_par_defaut(db):
 # --- Réglages des mises à jour ---
 
 def test_reglages_mises_a_jour(db):
-    assert db.get_update_settings() == {"skip_completed": True, "skip_unread": False, "skip_never_read": False}
-    db.set_update_settings({"skip_unread": True, "skip_completed": None})
-    assert db.get_update_settings() == {"skip_completed": True, "skip_unread": True, "skip_never_read": False}
+    off = {"skip_unread": False, "skip_never_read": False, "skip_paused": False, "skip_planning": False,
+           "skip_dropped": False}
+    assert db.get_update_settings() == {"skip_completed": True, **off}
+    db.set_update_settings({"skip_unread": True, "skip_paused": True, "skip_completed": None})
+    assert db.get_update_settings() == {"skip_completed": True, **off, "skip_unread": True, "skip_paused": True}
 
 
 def test_plateforme_et_popularite_enregistrees(db):

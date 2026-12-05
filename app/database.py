@@ -1096,7 +1096,8 @@ def format_utc(moment: datetime) -> str:
 
 # --- Réglages des mises à jour (quelles séries une vérification groupée doit ignorer) ---
 
-UPDATE_SETTING_DEFAULTS = {"skip_completed": True, "skip_unread": False, "skip_never_read": False}
+UPDATE_SETTING_DEFAULTS = {"skip_completed": True, "skip_unread": False, "skip_never_read": False,
+                           "skip_paused": False, "skip_planning": False, "skip_dropped": False}
 
 
 def get_update_settings() -> dict:

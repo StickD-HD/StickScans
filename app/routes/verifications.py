@@ -10,7 +10,8 @@ from .models import UpdateSettingsRequest
 router = APIRouter()
 
 
-SKIP_SHORT_LABELS = {"skip_completed": "terminée", "skip_unread": "chapitres non lus", "skip_never_read": "jamais lue"}
+SKIP_SHORT_LABELS = {"skip_completed": "terminée", "skip_unread": "chapitres non lus", "skip_never_read": "jamais lue",
+                     "skip_paused": "en pause", "skip_planning": "à lire", "skip_dropped": "abandonnée"}
 
 
 @router.get("/api/checks/overview")
@@ -94,8 +95,11 @@ def put_updates_settings(payload: UpdateSettingsRequest):
 def get_site_status():
     """État des requêtes vers le site (partagé par toutes les instances du serveur) et file des vérifications."""
     now = scraper_module.utc_now()
-    due = database.get_due_series(now)
-    upcoming = sorted(s["next_check_at"] for s in database.get_all_series() if s.get("next_check_at"))
+    rules = database.get_update_settings()
+    # Les séries ignorées par les réglages ne comptent pas : elles ne seront pas vérifiées.
+    due = [s for s in database.get_due_series(now) if not scraper_module.skip_reason(s, rules)]
+    upcoming = sorted(s["next_check_at"] for s in database.get_all_series()
+                      if s.get("next_check_at") and not scraper_module.skip_reason(s, rules))
     return {
         **site_guard.status(),
         "auto_enabled": database.auto_checks_enabled(),

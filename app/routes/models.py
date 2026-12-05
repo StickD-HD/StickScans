@@ -81,6 +81,9 @@ class UpdateSettingsRequest(BaseModel):
     skip_completed: bool | None = None
     skip_unread: bool | None = None
     skip_never_read: bool | None = None
+    skip_paused: bool | None = None
+    skip_planning: bool | None = None
+    skip_dropped: bool | None = None
 
 
 class BackupSettingsRequest(BaseModel):
