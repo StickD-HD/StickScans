@@ -1,12 +1,12 @@
 # Versions figées : celles qui tournent en production (pip freeze du 21/11/2026).
 # Pour monter de version : changer ici, tester (python -m pytest), puis déployer.
-fastapi==0.162.7
+fastapi==0.165.0
 starlette==1.10.0
-pydantic==2.14.3
-uvicorn[standard]==0.54.0
+pydantic==2.14.4
+uvicorn[standard]==0.55.0
 apscheduler==3.11.3
-requests==2.32.3
-urllib3==2.3.0
+requests==2.34.2
+urllib3==2.8.0
 beautifulsoup4==4.15.0
-python-multipart==0.0.33
-pillow==12.3.0
+python-multipart==0.0.34
+pillow==13.0.0
