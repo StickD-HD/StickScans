@@ -46,8 +46,9 @@ def state_dir() -> Path:
 
 
 @contextmanager
-def _state():
-    """Lit l'état sous verrou (threads de l'instance + autres instances), puis l'enregistre en fin de bloc."""
+def _state(write: bool = True):
+    """Lit l'état sous verrou (threads de l'instance + autres instances), puis l'enregistre en fin de bloc.
+    write=False : simple lecture (écran Vérifications, couvertures…), le fichier n'est pas réécrit."""
     folder = state_dir()
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / STATE_FILE
@@ -64,6 +65,8 @@ def _state():
             except (OSError, ValueError):
                 state = {}
             yield state
+            if not write:
+                return
             # Fichier temporaire propre à cet appel, lisible par tous, puis remplacement atomique : un autre
             # utilisateur peut toujours relire l'état, et un fichier temporaire abandonné ne bloque personne.
             fd, tmp = tempfile.mkstemp(prefix=STATE_FILE + ".", suffix=".tmp", dir=folder)
@@ -164,7 +167,7 @@ def _iso(ts) -> str | None:
 
 def status(now: float | None = None) -> dict:
     now = time.time() if now is None else now
-    with _state() as st:
+    with _state(write=False) as st:
         blocked_until = float(st.get("blocked_until") or 0)
         blocked = blocked_until > now
         requests_today = int(st.get("requests_today") or 0) if st.get("day") == _day(now) else 0
@@ -188,7 +191,7 @@ def status(now: float | None = None) -> dict:
 def history(days: int = 7, now: float | None = None) -> dict:
     """Requêtes vers le site jour par jour (UTC, toutes instances confondues) et derniers refus du site."""
     now = time.time() if now is None else now
-    with _state() as st:
+    with _state(write=False) as st:
         per_day = st.get("per_day") if isinstance(st.get("per_day"), dict) else {}
         blocks = st.get("blocks") if isinstance(st.get("blocks"), list) else []
     dates = [_day(now - 86400 * i) for i in range(days - 1, -1, -1)]

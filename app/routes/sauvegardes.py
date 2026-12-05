@@ -19,35 +19,40 @@ from .models import BackupSettingsRequest
 router = APIRouter()
 
 
-@router.get("/api/database/download")
-def download_database(tz_offset: int = 0):
-    """Télécharge une copie cohérente de la base (même si l'appli écrit au même moment)."""
-    if not database.DB_PATH.exists():
-        raise HTTPException(404, "Base de données introuvable")
-    
+# Réglages jamais envoyés dans un fichier téléchargé : le jeton AniList donne accès au compte AniList.
+SECRET_SETTINGS = ("anilist_token",)
+
+
+def _download_copy(source_path, filename: str) -> FileResponse:
+    """Copie cohérente d'une base (même si l'appli écrit au même moment), sans les secrets, envoyée puis supprimée."""
     tmp = tempfile.NamedTemporaryFile(prefix="stickscans-", suffix=".db", delete=False)
     tmp.close()
-    
-    source = sqlite3.connect(database.DB_PATH)
+    source = sqlite3.connect(source_path)
     target = sqlite3.connect(tmp.name)
     try:
         source.backup(target)
-        # Point 7 : Nettoyage du jeton AniList pour l'export
-        target.execute("DELETE FROM app_settings WHERE key = 'anilist_token'")
+        target.execute(f"DELETE FROM app_settings WHERE key IN ({','.join('?' for _ in SECRET_SETTINGS)})",
+                       SECRET_SETTINGS)
         target.commit()
+        target.execute("VACUUM")  # le jeton effacé ne doit pas rester lisible dans les pages libérées du fichier
     finally:
         target.close()
         source.close()
-        
-    local_now = datetime.now(timezone.utc) + timedelta(minutes=tz_offset)
-    filename = f"stickscans-{local_now:%Y-%m-%d_%H-%M}.db"
-    
     return FileResponse(
         tmp.name,
         media_type="application/octet-stream",
         filename=filename,
         background=BackgroundTask(os.remove, tmp.name),
     )
+
+
+@router.get("/api/database/download")
+def download_database(tz_offset: int = 0):
+    """Télécharge une copie de la base, sans le jeton AniList."""
+    if not database.DB_PATH.exists():
+        raise HTTPException(404, "Base de données introuvable")
+    local_now = datetime.now(timezone.utc) + timedelta(minutes=tz_offset)
+    return _download_copy(database.DB_PATH, f"stickscans-{local_now:%Y-%m-%d_%H-%M}.db")
 
 
 MAX_IMPORT_BYTES = 200 * 1024 * 1024
@@ -139,7 +144,9 @@ def download_backup(name: str):
         raise HTTPException(400, str(e))
     except FileNotFoundError:
         raise HTTPException(404, "Sauvegarde introuvable")
-    return FileResponse(path, filename=name, media_type="application/octet-stream")
+    # La sauvegarde sur le serveur garde le jeton (une restauration ne doit pas déconnecter AniList) ; le fichier
+    # téléchargé, lui, ne le contient pas.
+    return _download_copy(path, name)
 
 
 @router.delete("/api/backups/{name}")

@@ -7,6 +7,7 @@ large, WebP) et rangée dans data/covers/. L'appli l'affiche ensuite depuis le s
 
 Tant qu'une couverture n'est pas encore en cache, l'adresse d'origine reste utilisée : rien ne casse.
 
+Requêtes faites sous le User-Agent honnête de l'appli (celui de fetcher.py), jamais sous celui d'un navigateur.
 Prudence avec Scan-Manga (static.scan-manga.com) : au plus une image toutes les 20 s, rien pendant une pause du site
 (garde du site), et arrêt pour 24 h au premier refus. Ce ne sont pas des pages : la garde du site ne les compte pas
 dans son quota. Les images AniList partent à 1 s d'intervalle.
@@ -23,6 +24,7 @@ from urllib.parse import urlparse
 import requests
 
 from . import database, site_guard
+from .fetcher import USER_AGENT
 
 logger = logging.getLogger("manhwa-tracker.covers")
 
@@ -34,8 +36,6 @@ GAP_SECONDS = {"scan-manga.com": 20.0}
 DEFAULT_GAP = 1.0
 RETRY_FAILED_AFTER = 6 * 3600
 HOST_PAUSE_AFTER_REFUSAL = 24 * 3600
-USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-              "Chrome/142.0 Safari/537.36")
 
 _lock = threading.Lock()
 _failed: dict[str, float] = {}        # adresse -> moment de l'échec

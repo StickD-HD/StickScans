@@ -15,8 +15,8 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-DB_PATH = Path(__file__).parent.parent / "data" / "manhwa.db"
-BACKUP_DIR = Path(__file__).parent.parent / "data" / "backups"
+from . import database
+
 KEEP_LAST = 7
 KEEP_MANUAL = 10
 KEEP_SAFETY = 5
@@ -35,12 +35,21 @@ NAME_RE = re.compile(r"^(manhwa|manuelle|avant-import|avant-restauration)_\d{4}-
 logger = logging.getLogger("manhwa-tracker.backup")
 
 
+def _db() -> Path:
+    """La base de l'instance : toujours celle de database.py (un seul endroit définit son chemin)."""
+    return database.DB_PATH
+
+
+def _backup_dir() -> Path:
+    return database.DB_PATH.parent / "backups"
+
+
 def _copy_to(dest: Path) -> None:
     """Copie cohérente de la base (API de sauvegarde SQLite), écrite dans un fichier temporaire puis
     renommée : un arrêt en cours de copie ne laisse jamais un fichier de sauvegarde à moitié écrit."""
     tmp = dest.with_name(dest.name + ".tmp")
     try:
-        with closing(sqlite3.connect(DB_PATH)) as src, closing(sqlite3.connect(tmp)) as dst:
+        with closing(sqlite3.connect(_db())) as src, closing(sqlite3.connect(tmp)) as dst:
             src.backup(dst)
         os.replace(tmp, dest)
     finally:
@@ -51,10 +60,10 @@ def run_backup(overwrite: bool = True, keep: int | None = None):
     """Sauvegarde du jour, en gardant les `keep` dernières (7 par défaut).
     overwrite=False (au démarrage de l'appli) : si la copie du jour existe déjà, on la garde telle quelle, pour
     qu'un redémarrage ne remplace jamais une bonne copie par un état abîmé."""
-    if not DB_PATH.exists():
+    if not _db().exists():
         return
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-    dest = BACKUP_DIR / f"manhwa_{datetime.now():%Y-%m-%d}.db"
+    _backup_dir().mkdir(parents=True, exist_ok=True)
+    dest = _backup_dir() / f"manhwa_{datetime.now():%Y-%m-%d}.db"
     if dest.exists() and not overwrite:
         logger.info("Sauvegarde du jour déjà présente, conservée : %s", dest.name)
         return
@@ -63,7 +72,7 @@ def run_backup(overwrite: bool = True, keep: int | None = None):
     logger.info("Sauvegarde creee : %s", dest.name)
 
     keep = KEEP_LAST if keep is None else max(1, int(keep))
-    backups = sorted(BACKUP_DIR.glob("manhwa_*.db"))
+    backups = sorted(_backup_dir().glob("manhwa_*.db"))
     for old in backups[:-keep]:
         old.unlink(missing_ok=True)
         logger.info("Ancienne sauvegarde supprimee : %s", old.name)
@@ -71,34 +80,34 @@ def run_backup(overwrite: bool = True, keep: int | None = None):
 
 def create_manual_backup() -> Path:
     """Sauvegarde à la demande, sous un nom à part (jamais écrasée par la sauvegarde quotidienne)."""
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-    dest = BACKUP_DIR / f"manuelle_{datetime.now():%Y-%m-%d_%H%M%S}.db"
+    _backup_dir().mkdir(parents=True, exist_ok=True)
+    dest = _backup_dir() / f"manuelle_{datetime.now():%Y-%m-%d_%H%M%S}.db"
     _copy_to(dest)
     logger.info("Sauvegarde manuelle créée : %s", dest.name)
-    for old in sorted(BACKUP_DIR.glob("manuelle_*.db"))[:-KEEP_MANUAL]:
+    for old in sorted(_backup_dir().glob("manuelle_*.db"))[:-KEEP_MANUAL]:
         old.unlink(missing_ok=True)
     return dest
 
 
 def safety_copy(label: str = "avant-import") -> Path | None:
     """Copie de la base actuelle sous un nom à part (jamais écrasée par la sauvegarde quotidienne)."""
-    if not DB_PATH.exists():
+    if not _db().exists():
         return None
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-    dest = BACKUP_DIR / f"{label}_{datetime.now():%Y-%m-%d_%H%M%S}.db"
+    _backup_dir().mkdir(parents=True, exist_ok=True)
+    dest = _backup_dir() / f"{label}_{datetime.now():%Y-%m-%d_%H%M%S}.db"
     _copy_to(dest)
     logger.info("Copie de sécurité créée : %s", dest.name)
-    for old in sorted(BACKUP_DIR.glob(f"{label}_*.db"))[:-KEEP_SAFETY]:
+    for old in sorted(_backup_dir().glob(f"{label}_*.db"))[:-KEEP_SAFETY]:
         old.unlink(missing_ok=True)
     return dest
 
 
 def list_backups() -> list[dict]:
     """Toutes les sauvegardes de l'appli, de la plus récente à la plus ancienne."""
-    if not BACKUP_DIR.exists():
+    if not _backup_dir().exists():
         return []
     found = []
-    for f in BACKUP_DIR.glob("*.db"):
+    for f in _backup_dir().glob("*.db"):
         m = NAME_RE.match(f.name)
         if not m or not f.is_file():
             continue
@@ -117,7 +126,7 @@ def backup_path(name: str) -> Path:
     """Chemin d'une sauvegarde existante. ValueError : nom invalide ; FileNotFoundError : introuvable."""
     if not NAME_RE.match(name or ""):
         raise ValueError("Nom de sauvegarde invalide.")
-    path = BACKUP_DIR / name
+    path = _backup_dir() / name
     if not path.is_file():
         raise FileNotFoundError(name)
     return path
@@ -132,7 +141,7 @@ def restore_backup(name: str) -> Path | None:
     """Remplace la base actuelle par une sauvegarde, après une copie de sécurité de la base actuelle.
     La sauvegarde est contrôlée avant : si elle est abîmée (ValueError), rien n'est modifié."""
     source = backup_path(name)
-    tmp = DB_PATH.with_name(DB_PATH.name + ".restore.tmp")
+    tmp = _db().with_name(_db().name + ".restore.tmp")
     try:
         shutil.copyfile(source, tmp)
         return replace_database(tmp, label="avant-restauration")
@@ -159,8 +168,8 @@ def replace_database(new_file: Path, label: str = "avant-import") -> Path | None
     Renvoie le chemin de la copie de sécurité. En cas d'erreur de validation (ValueError), rien n'est modifié."""
     validate_database(new_file)
     safe = safety_copy(label)
-    new_file.replace(DB_PATH)
+    new_file.replace(_db())
     # Les fichiers WAL/SHM de l'ancienne base ne doivent pas être rejoués sur la nouvelle.
     for suffix in ("-wal", "-shm"):
-        DB_PATH.with_name(DB_PATH.name + suffix).unlink(missing_ok=True)
+        _db().with_name(_db().name + suffix).unlink(missing_ok=True)
     return safe

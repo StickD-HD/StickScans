@@ -173,6 +173,11 @@ def init_db():
         existing_items = {row["name"] for row in conn.execute("PRAGMA table_info(check_run_items)")}
         if "source" not in existing_items:
             conn.execute("ALTER TABLE check_run_items ADD COLUMN source TEXT NOT NULL DEFAULT 'site'")
+        # Index des écrans Historique (read_at) et Nouveautés (discovered_at hors premier import) : créés ici, après
+        # l'ajout des colonnes, car une base ancienne ne les a pas encore au moment du SCHEMA.
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_chapters_read_at ON chapters(read_at) WHERE read_at IS NOT NULL")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_chapters_discovered ON chapters(discovered_at) "
+                     "WHERE is_initial_fetch = 0")
 
 
 # --- Journal des vérifications (durées, erreurs) ---
